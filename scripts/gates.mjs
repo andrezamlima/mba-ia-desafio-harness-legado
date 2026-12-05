@@ -7,7 +7,7 @@
 //
 // Regras e ferramentas: docs/gates.md
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,6 +53,53 @@ function parseJson(text) {
 }
 
 const checks = []
+
+// G13 (regra própria): scripts do harness e hooks precisam ser executáveis, no disco
+// e no índice do Git. Sem isso o clone novo recebe "Permission denied" (docs/incidentes.md).
+function gitIndexModes() {
+  return new Promise((resolve) => {
+    const child = spawn('git', ['ls-files', '-s', '--', 'scripts', '.githooks'], { cwd: ROOT })
+    let out = ''
+    child.stdout.on('data', (d) => (out += d))
+    child.on('error', () => resolve(new Map()))
+    child.on('close', () => {
+      const modes = new Map()
+      for (const line of out.split('\n')) {
+        const m = line.match(/^(\d+) \S+ \d+\t(.+)$/)
+        if (m) modes.set(m[2], m[1])
+      }
+      resolve(modes)
+    })
+  })
+}
+
+checks.push({
+  name: 'harness executável (git + disco)',
+  ids: ['G13'],
+  exec: async () => ({ code: 0, stdout: '', stderr: '', modes: await gitIndexModes() }),
+  parse: ({ modes }) => {
+    const out = []
+    const files = []
+    for (const dir of ['scripts', '.githooks']) {
+      const abs = path.join(ROOT, dir)
+      if (!existsSync(abs)) continue
+      for (const name of readdirSync(abs)) {
+        const file = `${dir}/${name}`
+        if (!statSync(path.join(ROOT, file)).isFile()) continue
+        if (dir === 'scripts' && !name.endsWith('.sh')) continue
+        files.push(file)
+      }
+    }
+    for (const file of files) {
+      const onDisk = (statSync(path.join(ROOT, file)).mode & 0o111) !== 0
+      const inIndex = modes.get(file)
+      if (!onDisk) out.push({ id: 'G13', file, detail: 'sem permissão de execução no disco (chmod +x)' })
+      else if (inIndex && inIndex !== '100755')
+        out.push({ id: 'G13', file, detail: 'sem permissão de execução no Git (git update-index --chmod=+x)' })
+    }
+    return out
+  },
+})
 
 // G1: tipos
 for (const pkg of ['api', 'web']) {
