@@ -12,7 +12,7 @@ G10 api/package.json lodash  # dependência sem uso lodash
 ```
 
 O texto depois de `#` é só o detalhe da ferramenta. `./scripts/gates.sh --rapido` roda só G1, G2,
-G5, G12 e G13 (tipo, lint e permissões); é o que o hook `.githooks/pre-commit` roda antes de cada
+G5, G12, G13 e G14 (tipo, lint, permissões e caminhos do AGENTS.md); é o que o hook `.githooks/pre-commit` roda antes de cada
 commit. O orquestrador fica em `scripts/gates.mjs`.
 
 ## Regras
@@ -32,6 +32,7 @@ commit. O orquestrador fica em `scripts/gates.mjs`.
 | G11 | **Própria.** `@prisma/client` só em `api/src/repositories/` | dependency-cruiser | `api/.dependency-cruiser.cjs` |
 | G12 | **Própria.** Nenhum endereço fixo (`localhost`, `127.0.0.1`, `/tmp/`) em `api/src/` e `web/src/`, fora de `config/` | ESLint `no-restricted-syntax` | `*/eslint.config.mjs` |
 | G13 | **Própria.** `scripts/*.sh` e `.githooks/*` executáveis no disco e no índice do Git | `scripts/gates.mjs` | `scripts/gates.mjs` |
+| G14 | **Própria.** Todo caminho citado entre crases no `AGENTS.md` existe | `scripts/gates.mjs` | `scripts/gates.mjs` |
 
 ### Como as ferramentas enxergam os casos difíceis
 - **Imports só de tipo (G6, G8):** o TypeScript apaga `import type` na compilação. Com
@@ -78,6 +79,16 @@ Para aplicar na mão: copie o `.modelo` para o caminho indicado dentro de `arqui
   `git commit -- <caminho>` descartou o modo que estava no índice (`docs/incidentes.md`). A regra confere
   o disco e o índice, e roda no pre-commit, onde o Git expõe o índice que vai de fato para o commit.
   Exemplo: `G13-script-sem-permissao` (no Linux e no macOS, o arquivo plantado sai sem `+x`).
+
+- **G14, o AGENTS.md não cita caminho inexistente.** O `CLAUDE.md` antigo citava pastas e comandos que
+  não existiam (`controllers/`, `api/tests/`, `npm run migrate`), e um agente commitou o `AGENTS.md` novo
+  citando `docs/incidentes.md` antes de criar o arquivo; o agente que auditou a documentação travou
+  nisso. A regra lê cada trecho entre crases do `AGENTS.md` e confere se o caminho existe (ignora o
+  que a subida gera: `.balcao/`, `api/.env`, `web/.env.local`). Exemplo versionado:
+  `docs/exemplos/G14-caminho-inexistente.txt`, uma linha que cita dois caminhos que não existem:
+  ```bash
+  cat docs/exemplos/G14-caminho-inexistente.txt >> AGENTS.md && ./scripts/gates.sh; git checkout AGENTS.md
+  ```
 
 ## Como acrescentar uma regra
 1. Escolha a ferramenta (dependência: `.dependency-cruiser.cjs`; sintaxe: `no-restricted-syntax`

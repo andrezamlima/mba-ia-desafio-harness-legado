@@ -1,0 +1,1 @@
+- Antes de abrir PR, rode `./scripts/verificar-tudo.sh` e leia `docs/checklist-pr.md`.

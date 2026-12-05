@@ -3,7 +3,7 @@
 // com uma linha por violação: "<ID> <arquivo> [detalhe]". Sai com 1 se houver violação.
 //
 //   node scripts/gates.mjs            todas as regras
-//   node scripts/gates.mjs --rapido   só tipo (G1) e lint (G2, G5, G12): usado no pre-commit
+//   node scripts/gates.mjs --rapido   tipo (G1), lint (G2, G5, G12), G13 e G14: usado no pre-commit
 //
 // Regras e ferramentas: docs/gates.md
 import { spawn } from 'node:child_process'
@@ -96,6 +96,29 @@ checks.push({
       if (!onDisk) out.push({ id: 'G13', file, detail: 'sem permissão de execução no disco (chmod +x)' })
       else if (inIndex && inIndex !== '100755')
         out.push({ id: 'G13', file, detail: 'sem permissão de execução no Git (git update-index --chmod=+x)' })
+    }
+    return out
+  },
+})
+
+// G14 (regra própria): todo caminho citado entre crases no AGENTS.md existe. Ficam de fora
+// os gerados pela subida (.balcao/, api/.env, web/.env.local), globs e placeholders.
+checks.push({
+  name: 'AGENTS.md sem caminho inexistente',
+  ids: ['G14'],
+  exec: async () => ({ code: 0, stdout: '', stderr: '' }),
+  parse: () => {
+    const file = path.join(ROOT, 'AGENTS.md')
+    if (!existsSync(file)) return [{ id: 'G14', file: 'AGENTS.md', detail: 'AGENTS.md não existe' }]
+    const generated = /^(\.balcao(\/|$)|api\/\.env$|web\/\.env\.local$)/
+    const out = []
+    for (const [, span] of readFileSync(file, 'utf8').matchAll(/`([^`]+)`/g)) {
+      for (const raw of span.split(/\s+/)) {
+        const token = raw.replace(/^\.\//, '').replace(/[",;)]+$/, '')
+        if (!/^[\w.-]+(\/[\w.-]*)+$|^[\w-]+\.(md|ts|tsx|sh|mjs|json|ya?ml)$/.test(token)) continue
+        if (token.includes('...') || generated.test(token)) continue
+        if (!existsSync(path.join(ROOT, token))) out.push({ id: 'G14', file: 'AGENTS.md', name: token, detail: `cita ${token}, que não existe` })
+      }
     }
     return out
   },
@@ -243,7 +266,7 @@ const results = await Promise.all(
 )
 rmSync(TMP, { recursive: true, force: true })
 
-console.log(`Gates do Balcão${RAPIDO ? ' (modo rápido: tipo e lint)' : ''}\n`)
+console.log(`Gates do Balcão${RAPIDO ? ' (modo rápido: tipo, lint, G13 e G14)' : ''}\n`)
 for (const { check, violations, ms } of results) {
   const status = violations.length === 0 ? 'ok   ' : 'FALHA'
   console.log(`  ${status} ${check.name} [${check.ids.join(', ')}] ${(ms / 1000).toFixed(1)}s`)
