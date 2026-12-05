@@ -38,3 +38,17 @@ no harness (gate, hook, script ou documento) que impede a repetição e o commit
   só no log da cópia. O pid gravado é o do próprio processo, e o `down.sh` confere que a linha de
   comando dele tem o caminho da cópia antes de matar.
 - **Commit:** `383f80c`
+
+## 4. AGENTS.md citava um arquivo que ainda não existia
+- **Agente:** Claude Code (sessão principal) errou; um subagente novo, sem o contexto da sessão, achou o erro.
+- **O que aconteceu:** o `AGENTS.md` foi commitado (`5f6819a`) mandando registrar incidentes em
+  `docs/incidentes.md`, mas esse arquivo só seria criado depois. O subagente que auditou a
+  documentação rodou cada comando e abriu cada caminho do `AGENTS.md`, achou o caminho inexistente e
+  travou: não sabia se devia criar o arquivo ou se ele tinha sumido. O mesmo tipo de erro já existia
+  no `CLAUDE.md` antigo (`npm run migrate`, `controllers/`, `api/tests/`). Na auditoria também
+  apareceram citações vagas (`config/`, `up.sh` sem o caminho) e uma descrição errada do `--rapido`.
+- **Mudança no harness:** gate **G14**, que lê cada trecho entre crases do `AGENTS.md` e falha se o
+  caminho não existir. Ele roda no pre-commit, então o `AGENTS.md` não chega a ser commitado com
+  caminho quebrado. O `AGENTS.md` foi corrigido: caminhos completos, `--rapido` descrito certo,
+  "pasta `api/` da raiz" em vez de `api/`, e o worker entrou nas regras de camada.
+- **Commit:** `dc69721`
