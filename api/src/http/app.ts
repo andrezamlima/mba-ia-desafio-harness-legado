@@ -1,6 +1,6 @@
 import express from 'express'
 import cors from 'cors'
-import { env } from '../config/env'
+import { corsOrigin } from '../config/env'
 import type { Services } from '../container'
 import healthRoutes from './routes/health'
 import authRoutes from './routes/auth'
@@ -12,7 +12,7 @@ import { errorHandler, notFoundHandler } from './errors'
 export function createApp(services: Services) {
   const app = express()
 
-  app.use(cors({ origin: env.CORS_ORIGIN }))
+  app.use(cors({ origin: corsOrigin }))
   app.use(express.json())
 
   app.use('/api/health', healthRoutes(services))

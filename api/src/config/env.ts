@@ -19,3 +19,9 @@ const raw = Object.fromEntries(Object.entries(process.env).filter(([, value]) =>
 export const env = schema.parse(raw)
 
 export const apiUrl = `http://localhost:${env.PORT}`
+
+// CORS_ORIGIN aceita uma lista separada por vírgula (ex.: o front em localhost e em 127.0.0.1).
+const origins = env.CORS_ORIGIN.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+export const corsOrigin: string | string[] = origins.length === 1 ? origins[0] : origins
