@@ -1,0 +1,15 @@
+type DatabasePing = { pingDatabase(): Promise<void> }
+
+export class HealthService {
+  constructor(private db: DatabasePing) {}
+
+  async isDatabaseUp() {
+    try {
+      await this.db.pingDatabase()
+      return true
+    } catch (err) {
+      console.log('health: banco fora', err)
+      return false
+    }
+  }
+}

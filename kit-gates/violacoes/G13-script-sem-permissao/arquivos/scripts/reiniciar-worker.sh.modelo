@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Exemplo de script do harness criado sem chmod +x: num clone novo, "./scripts/reiniciar-worker.sh"
+# falha com "Permission denied" (código 126).
+echo "reiniciando o worker"

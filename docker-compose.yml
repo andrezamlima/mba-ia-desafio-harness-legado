@@ -1,3 +1,7 @@
+# Postgres de UMA cópia do Balcão. O ./scripts/up.sh sobe este arquivo com um nome de
+# projeto próprio da cópia (COMPOSE_PROJECT_NAME), então cada worktree tem o seu container
+# e o seu volume. A porta do host fica a cargo do Docker (sem porta fixa), e a subida
+# descobre qual foi com `docker compose port db 5432`.
 services:
   db:
     image: postgres:16
@@ -6,7 +10,12 @@ services:
       POSTGRES_PASSWORD: balcao
       POSTGRES_DB: balcao
     ports:
-      - "5432:5432"
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U balcao -d balcao"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
     volumes:
       - pgdata:/var/lib/postgresql/data
 

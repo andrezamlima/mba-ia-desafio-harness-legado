@@ -1,35 +1,35 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
+// Seed idempotente: pode rodar quantas vezes quiser no mesmo banco (o ./scripts/up.sh roda a
+// cada subida). As contas são criadas ou atualizadas pelo e-mail, com as senhas de sempre;
+// os chamados de exemplo só entram quando o cliente da seed ainda não tem nenhum chamado.
 const prisma = new PrismaClient()
 
+async function upsertUser(data: { name: string; email: string; password: string; role: 'admin' | 'agent' | 'customer' }) {
+  const passwordHash = await bcrypt.hash(data.password, 10)
+  return prisma.user.upsert({
+    where: { email: data.email },
+    update: { name: data.name, passwordHash, role: data.role },
+    create: { name: data.name, email: data.email, passwordHash, role: data.role },
+  })
+}
+
 async function main() {
-  const admin = await prisma.user.create({
-    data: {
-      name: 'Admin',
-      email: 'admin@balcao.dev',
-      passwordHash: await bcrypt.hash('Admin@123', 10),
-      role: 'admin',
-    },
+  const admin = await upsertUser({ name: 'Admin', email: 'admin@balcao.dev', password: 'Admin@123', role: 'admin' })
+  const agent = await upsertUser({ name: 'Ana Atendente', email: 'agente@balcao.dev', password: 'Agente@123', role: 'agent' })
+  const customer = await upsertUser({
+    name: 'Carlos Cliente',
+    email: 'cliente@balcao.dev',
+    password: 'Cliente@123',
+    role: 'customer',
   })
 
-  const agent = await prisma.user.create({
-    data: {
-      name: 'Ana Atendente',
-      email: 'agente@balcao.dev',
-      passwordHash: await bcrypt.hash('Agente@123', 10),
-      role: 'agent',
-    },
-  })
-
-  const customer = await prisma.user.create({
-    data: {
-      name: 'Carlos Cliente',
-      email: 'cliente@balcao.dev',
-      passwordHash: await bcrypt.hash('Cliente@123', 10),
-      role: 'customer',
-    },
-  })
+  const existing = await prisma.ticket.count({ where: { customerId: customer.id } })
+  if (existing > 0) {
+    console.log(`seed ok (contas atualizadas, chamados de exemplo já existem): ${admin.email}, ${agent.email}, ${customer.email}`)
+    return
+  }
 
   await prisma.ticket.create({
     data: {
