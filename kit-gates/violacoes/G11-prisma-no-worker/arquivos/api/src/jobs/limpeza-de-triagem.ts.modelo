@@ -1,0 +1,8 @@
+import { PrismaClient } from '@prisma/client'
+
+const banco = new PrismaClient()
+
+export async function reabrirTriagensFalhas(): Promise<number> {
+  const { count } = await banco.ticket.updateMany({ where: { triageStatus: 'failed' }, data: { triageStatus: 'pending' } })
+  return count
+}
